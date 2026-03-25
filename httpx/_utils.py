@@ -67,7 +67,15 @@ def get_environment_proxies() -> dict[str, str | None]:
             elif is_ipv4_hostname(hostname):
                 mounts[f"all://{hostname}"] = None
             elif is_ipv6_hostname(hostname):
-                mounts[f"all://[{hostname}]"] = None
+                # IPv6 addresses must be bracketed in URLs. If the hostname
+                # includes a prefix length (CIDR notation, e.g. "fd42::/16"),
+                # only the address portion is bracketed; the prefix becomes the
+                # URL path, mirroring how IPv4 CIDRs are already handled.
+                # e.g. "::1"       -> "all://[::1]"
+                #      "fd42::/16" -> "all://[fd42::]/16"
+                address, _, prefix = hostname.partition("/")
+                bracketed = f"[{address}]" + (f"/{prefix}" if prefix else "")
+                mounts[f"all://{bracketed}"] = None
             elif hostname.lower() == "localhost":
                 mounts[f"all://{hostname}"] = None
             else:
